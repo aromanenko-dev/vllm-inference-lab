@@ -1,0 +1,32 @@
+services:
+  vllm:
+    image: vllm/vllm-openai:latest
+    runtime: nvidia          # remove if running on CPU (expect very slow inference)
+    ports:
+      - "8000:8000"
+    volumes:
+      - huggingface-cache:/root/.cache/huggingface
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN}
+    command: >
+      --model ${MODEL_NAME:-Qwen/Qwen2.5-1.5B-Instruct}
+      --max-model-len ${MAX_MODEL_LEN:-4096}
+      --gpu-memory-utilization ${GPU_MEM_UTIL:-0.90}
+      --enable-prefix-caching
+      --served-model-name local-model
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 120s    # model download + load takes time
+
+volumes:
+  huggingface-cache:        # persists model weights across container restarts
